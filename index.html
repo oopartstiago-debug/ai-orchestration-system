@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local AI Orchestration System — Architecture Blueprint</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --card: #131a2b;
+    --card-hover: #1a2340;
+    --border: #1e2d4a;
+    --accent: #4f8eff;
+    --accent2: #7c5cfc;
+    --accent3: #00d4aa;
+    --accent4: #ff6b6b;
+    --text: #e2e8f0;
+    --text-dim: #8892a8;
+    --text-bright: #ffffff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 40px 20px 20px;
+    position: relative;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .header .subtitle {
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+  .spec-badge {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: rgba(79, 142, 255, 0.1);
+    border: 1px solid rgba(79, 142, 255, 0.3);
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    padding: 20px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 10px 20px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.3s;
+  }
+  .tab:hover { border-color: var(--accent); color: var(--text); }
+  .tab.active {
+    background: rgba(79, 142, 255, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Content panels */
+  .panel { display: none; padding: 0 20px 40px; max-width: 1200px; margin: 0 auto; }
+  .panel.active { display: block; }
+
+  /* Architecture Diagram */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .layer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .layer::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .layer-0::before { background: linear-gradient(90deg, var(--accent3), var(--accent)); }
+  .layer-1::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .layer-2::before { background: linear-gradient(90deg, var(--accent2), var(--accent4)); }
+  .layer-3::before { background: linear-gradient(90deg, var(--accent4), #ff9f43); }
+
+  .layer-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .layer-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 16px;
+  }
+  .modules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .module {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 16px;
+    transition: all 0.3s;
+  }
+  .module:hover {
+    background: rgba(79, 142, 255, 0.05);
+    border-color: rgba(79, 142, 255, 0.2);
+    transform: translateY(-2px);
+  }
+  .module-icon { font-size: 24px; margin-bottom: 8px; }
+  .module-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .module-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+  .module-tech {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tech-tag {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    background: rgba(79,142,255,0.1);
+    color: var(--accent);
+  }
+  .tech-tag.green { background: rgba(0,212,170,0.1); color: var(--accent3); }
+  .tech-tag.purple { background: rgba(124,92,252,0.1); color: var(--accent2); }
+  .tech-tag.red { background: rgba(255,107,107,0.1); color: var(--accent4); }
+
+  /* Flow arrows */
+  .flow-connector {
+    text-align: center;
+    padding: 8px;
+    color: var(--text-dim);
+    font-size: 20px;
+  }
+
+  /* Roadmap */
+  .roadmap { position: relative; padding-left: 40px; }
+  .roadmap::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, var(--accent3), var(--accent), var(--accent2), var(--accent4));
+  }
+  .phase {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .phase::before {
+    content: '';
+    position: absolute;
+    left: -33px;
+    top: 28px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+  }
+  .phase.done::before { background: var(--accent3); border-color: var(--accent3); }
+  .phase-num {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .phase-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin-bottom: 12px;
+  }
+  .phase-items { list-style: none; }
+  .phase-items li {
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .phase-items li::before {
+    content: '▸';
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .phase-duration {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: rgba(79,142,255,0.1);
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* Modules catalog */
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .catalog-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    transition: all 0.3s;
+  }
+  .catalog-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .catalog-card .priority {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .priority.high { background: rgba(0,212,170,0.15); color: var(--accent3); }
+  .priority.mid { background: rgba(79,142,255,0.15); color: var(--accent); }
+  .priority.low { background: rgba(255,255,255,0.05); color: var(--text-dim); }
+  .catalog-card h3 { font-size: 16px; margin-bottom: 8px; color: var(--text-bright); }
+  .catalog-card p { font-size: 12px; color: var(--text-dim); line-height: 1.6; margin-bottom: 12px; }
+  .model-list { list-style: none; }
+  .model-list li {
+    padding: 4px 0;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+  .model-list li:last-child { border: none; }
+  .model-name { color: var(--text); }
+  .model-size { color: var(--text-dim); }
+
+  /* Feedback loop diagram */
+  .feedback-loop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 30px;
+  }
+  .loop-node {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 32px;
+    text-align: center;
+    min-width: 260px;
+    transition: all 0.3s;
+  }
+  .loop-node:hover { border-color: var(--accent); }
+  .loop-node .node-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .loop-node .node-desc { font-size: 11px; color: var(--text-dim); }
+  .loop-arrow {
+    color: var(--accent);
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .loop-arrow span { font-size: 11px; color: var(--text-dim); }
+  .loop-return {
+    margin-top: 8px;
+    padding: 12px 24px;
+    border: 1px dashed var(--accent4);
+    border-radius: 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent4);
+    max-width: 400px;
+  }
+
+  @media (max-width: 768px) {
+    .modules { grid-template-columns: 1fr; }
+    .catalog-grid { grid-template-columns: 1fr; }
+    .tabs { gap: 4px; }
+    .tab { padding: 8px 12px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Local AI Orchestration System</h1>
+  <div class="subtitle">Self-Evolving Agent Architecture — Powered by Open Source</div>
+  <div class="spec-badge">Mac Mini M4 Pro · 64GB Unified Memory · 2TB External SSD</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPanel('arch')">Architecture</div>
+  <div class="tab" onclick="showPanel('imagelearn')">Image Learning</div>
+  <div class="tab" onclick="showPanel('feedback')">Feedback Loop</div>
+  <div class="tab" onclick="showPanel('roadmap')">Roadmap</div>
+  <div class="tab" onclick="showPanel('modules')">Module Catalog</div>
+</div>
+
+<!-- ===== ARCHITECTURE ===== -->
+<div id="arch" class="panel active">
+  <div class="arch-grid">
+
+    <div class="layer layer-0">
+      <div class="layer-label">Layer 0 — Foundation</div>
+      <div class="layer-title">Model Runtime</div>
+      <div class="modules">
+        <div class="module">
+          <div class="module-icon">🦙</div>
+          <div class="module-name">Ollama</div>
+          <div class="module-desc">모델 서빙 엔진. 다운로드/실행/전환을 Docker처럼 관리. M4 Pro MLX 가속 활용.</div>
+          <div class="module-tech">
+            <span class="tech-tag">REST API :11434</span>
+            <span class="tech-tag green">MLX Backend</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🧠</div>
+          <div class="module-name">Active Models</div>
+          <div class="module-desc">64GB 통합 메모리로 동시 2~3개 모델 상주 가능. 코딩/대화/특수 모델 병렬 운영.</div>
+          <div class="module-tech">
+            <span class="tech-tag purple">Qwen3 30B</span>
+            <span class="tech-tag purple">DeepSeek-V3</span>
+            <span class="tech-tag purple">Llama 4</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🔌</div>
+          <div class="module-name">Model Hot-Swap</div>
+          <div class="module-desc">오픈소스 모델 업데이트 시 Ollama pull → 재시작 없이 전환. 벤치마크 자동 비교.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Auto Pull</span>
+            <span class="tech-tag green">Benchmark</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">↕</div>
+
+    <div class="layer layer-1">
+      <div class="layer-label">Layer 1 — Orchestration Core</div>
+      <div class="layer-title">OpenClaw + Agent Framework</div>
+      <div class="modules">
+        <div class="module">
+          <div class="module-icon">🐾</div>
+          <div class="module-name">OpenClaw Gateway</div>
+          <div class="module-desc">에이전트 세션, 채널, 도구, 서브에이전트 라이프사이클 관리. 모든 에이전트의 중앙 허브.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Session Mgmt</span>
+            <span class="tech-tag green">Tool Registry</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🔄</div>
+          <div class="module-name">Feedback Engine</div>
+          <div class="module-desc">Evaluator → Self-Correction 루프. 작업 결과를 평가하고 에이전트 프롬프트/파라미터를 자동 수정.</div>
+          <div class="module-tech">
+            <span class="tech-tag red">Evaluator</span>
+            <span class="tech-tag red">Self-Corrector</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">📋</div>
+          <div class="module-name">Task Orchestrator</div>
+          <div class="module-desc">작업 분해, 우선순위, 에이전트 할당. CrewAI 또는 LangGraph 기반 워크플로우.</div>
+          <div class="module-tech">
+            <span class="tech-tag purple">CrewAI</span>
+            <span class="tech-tag">DAG Workflow</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">💾</div>
+          <div class="module-name">Memory System</div>
+          <div class="module-desc">단기/장기/엔티티/컨텍스트 메모리. 에이전트 학습 이력과 프로젝트 컨텍스트 저장.</div>
+          <div class="module-tech">
+            <span class="tech-tag green">ChromaDB</span>
+            <span class="tech-tag">Vector Store</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">↕</div>
+
+    <div class="layer layer-2">
+      <div class="layer-label">Layer 2 — Interface & Monitoring</div>
+      <div class="layer-title">OpenClaw Dashboard</div>
+      <div class="modules">
+        <div class="module">
+          <div class="module-icon">📊</div>
+          <div class="module-name">Agent Status Panel</div>
+          <div class="module-desc">실시간 에이전트 상태, 활성 세션, 작업 진행률. 한눈에 시스템 전체 파악.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Real-time</span>
+            <span class="tech-tag green">WebSocket</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🗺️</div>
+          <div class="module-name">Model Topology</div>
+          <div class="module-desc">어떤 모델이 어디에 배정되었는지 도식화. 메모리 사용량, 추론 속도 표시.</div>
+          <div class="module-tech">
+            <span class="tech-tag purple">Topology View</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">📈</div>
+          <div class="module-name">Performance Metrics</div>
+          <div class="module-desc">토큰/초, 응답 지연, 메모리 사용량 추이. Grafana 스타일 차트.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Charts</span>
+            <span class="tech-tag green">History</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🔗</div>
+          <div class="module-name">Channel Bridge</div>
+          <div class="module-desc">Discord, Web UI, API 등 다중 채널 연결. 어디서든 시스템과 소통.</div>
+          <div class="module-tech">
+            <span class="tech-tag red">Discord</span>
+            <span class="tech-tag">Web UI</span>
+            <span class="tech-tag">API</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">↕</div>
+
+    <div class="layer layer-3">
+      <div class="layer-label">Layer 3 — Plugin Modules (확장)</div>
+      <div class="layer-title">Project Modules</div>
+      <div class="modules">
+        <div class="module">
+          <div class="module-icon">💼</div>
+          <div class="module-name">업무 시스템 (핵심)</div>
+          <div class="module-desc">이미지 장표 100장+ 학습 → 내용 + 스타일 추출 → 벡터 저장 → 순환 심화 빌드업. Cowork/Claude 연동으로 학습된 스타일로 새 자료 생성.</div>
+          <div class="module-tech">
+            <span class="tech-tag red">Vision RAG</span>
+            <span class="tech-tag">Style Learning</span>
+            <span class="tech-tag green">Qwen-VL</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🎵</div>
+          <div class="module-name">음악 프로젝트</div>
+          <div class="module-desc">보이스 클로닝 + 작곡 AI. Fish Speech, MusicGen 등 모듈 추가.</div>
+          <div class="module-tech">
+            <span class="tech-tag purple">TTS</span>
+            <span class="tech-tag purple">Music Gen</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🎨</div>
+          <div class="module-name">이미지/비전</div>
+          <div class="module-desc">Stable Diffusion, ComfyUI. 업무 자료 시각화, 크리에이티브 작업.</div>
+          <div class="module-tech">
+            <span class="tech-tag red">ComfyUI</span>
+            <span class="tech-tag">Flux</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🧩</div>
+          <div class="module-name">Custom Project</div>
+          <div class="module-desc">새 아이디어 → Cowork 기획 → Claude Code 구축 → 플러그인 등록. 무한 확장.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Template</span>
+            <span class="tech-tag green">Auto-Register</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== IMAGE LEARNING PIPELINE ===== -->
+<div id="imagelearn" class="panel">
+  <div style="max-width: 800px; margin: 0 auto;">
+
+    <div class="layer layer-0" style="margin-bottom: 24px;">
+      <div class="layer-label">Overview</div>
+      <div class="layer-title">이미지 장표 학습 & 스타일 추출 시스템</div>
+      <p style="color: var(--text-dim); font-size: 13px; line-height: 1.8;">
+        업무용 이미지 장표(100장+)를 비전 모델이 분석하여 <strong style="color: var(--accent);">내용(텍스트, 데이터, 논리 구조)</strong>과
+        <strong style="color: var(--accent2);">스타일(레이아웃, 색상, 폰트 패턴, 도표 유형)</strong>을 동시에 학습합니다.
+        학습된 지식은 ChromaDB에 벡터로 저장되고, 피드백 루프를 통해 순환적으로 심화됩니다.
+        Cowork에서 "내 장표 스타일로 보고서 만들어줘"라고 하면 학습된 스타일 가이드를 참조합니다.
+      </p>
+    </div>
+
+    <!-- Pipeline Steps -->
+    <div class="feedback-loop">
+
+      <div class="loop-node" style="border-color: var(--accent3); width: 100%; max-width: 600px;">
+        <div class="node-title">Step 1. 이미지 인제스트 (Batch Processor)</div>
+        <div class="node-desc" style="text-align: left; margin-top: 8px;">
+          100장+ 이미지를 폴더에 넣으면 자동 배치 처리<br>
+          지원 형식: PNG, JPG, PDF 스캔, 스크린샷<br>
+          <strong>도구:</strong> watchdog (폴더 감시) + 큐 시스템
+        </div>
+      </div>
+
+      <div class="loop-arrow">↓ <span>이미지 전달</span></div>
+
+      <div class="loop-node" style="border-color: var(--accent); width: 100%; max-width: 600px;">
+        <div class="node-title">Step 2. 비전 모델 분석 (Qwen-VL 7B)</div>
+        <div class="node-desc" style="text-align: left; margin-top: 8px;">
+          각 이미지에서 두 가지를 동시 추출:<br><br>
+          <strong style="color: var(--accent);">A. 내용 추출</strong><br>
+          &nbsp;&nbsp;텍스트, 숫자 데이터, 도표 내용, 핵심 메시지<br>
+          &nbsp;&nbsp;논리 구조 (주장 → 근거 → 결론 흐름)<br>
+          &nbsp;&nbsp;관계 매핑 (이 장표가 다른 장표와 어떻게 연결되는지)<br><br>
+          <strong style="color: var(--accent2);">B. 스타일 추출</strong><br>
+          &nbsp;&nbsp;레이아웃 패턴 (2단, 3단, 전체 도표 등)<br>
+          &nbsp;&nbsp;색상 팔레트 (주요 색상 코드 HEX 추출)<br>
+          &nbsp;&nbsp;도표/차트 유형 (바, 파이, 플로우 등)<br>
+          &nbsp;&nbsp;헤더/푸터/로고 배치 패턴<br>
+          &nbsp;&nbsp;폰트 크기 비율 (제목:본문:캡션)
+        </div>
+      </div>
+
+      <div class="loop-arrow">↓ <span>구조화된 JSON</span></div>
+
+      <div class="loop-node" style="border-color: var(--accent2); width: 100%; max-width: 600px;">
+        <div class="node-title">Step 3. 이중 벡터 저장 (ChromaDB)</div>
+        <div class="node-desc" style="text-align: left; margin-top: 8px;">
+          두 개의 분리된 컬렉션에 저장:<br><br>
+          <strong>Collection A: content_vectors</strong><br>
+          &nbsp;&nbsp;내용 임베딩 → 질의응답, 자료 검색에 사용<br>
+          &nbsp;&nbsp;"매출 추이는?" → 관련 장표 내용 즉시 검색<br><br>
+          <strong>Collection B: style_vectors</strong><br>
+          &nbsp;&nbsp;스타일 메타데이터 → 새 자료 생성 시 참조<br>
+          &nbsp;&nbsp;"이 스타일로 만들어줘" → 레이아웃/색상/구조 적용
+        </div>
+      </div>
+
+      <div class="loop-arrow">↓ <span>지식 베이스 형성</span></div>
+
+      <div class="loop-node" style="border-color: #ff9f43; width: 100%; max-width: 600px;">
+        <div class="node-title">Step 4. 순환 심화 루프 (Knowledge Deepener)</div>
+        <div class="node-desc" style="text-align: left; margin-top: 8px;">
+          저장된 지식을 주기적으로 재분석하여 심화:<br><br>
+          <strong>교차 분석:</strong> 장표 간 연결 관계 자동 발견<br>
+          &nbsp;&nbsp;"A 장표의 매출 데이터가 B 장표의 전략과 연결됨"<br><br>
+          <strong>갭 분석:</strong> 부족한 정보 영역 식별<br>
+          &nbsp;&nbsp;"마케팅 비용 데이터는 있지만 ROI 분석이 없음"<br><br>
+          <strong>인사이트 생성:</strong> 새로운 관점 자동 도출<br>
+          &nbsp;&nbsp;기존 자료 기반으로 트렌드/패턴 요약 자동 생성<br><br>
+          <strong>스타일 일관성 분석:</strong> 가장 빈번한 스타일 패턴을 "표준 스타일"로 정립
+        </div>
+      </div>
+
+      <div class="loop-arrow">↓ <span>활용</span></div>
+
+      <div class="loop-node" style="border-color: var(--accent3); width: 100%; max-width: 600px; background: rgba(0,212,170,0.05);">
+        <div class="node-title">Step 5. Cowork / Claude 연동 활용</div>
+        <div class="node-desc" style="text-align: left; margin-top: 8px;">
+          학습된 지식을 Cowork/Claude에서 활용하는 방법:<br><br>
+          <strong>질의응답:</strong> "지난 분기 매출 트렌드 요약해줘"<br>
+          → 관련 장표 내용을 검색해서 종합 답변<br><br>
+          <strong>새 장표 생성:</strong> "이번 달 실적 보고서 만들어줘"<br>
+          → 학습된 스타일 가이드 + 최신 데이터로 생성<br><br>
+          <strong>스타일 적용:</strong> "내 장표 스타일로 이 데이터 시각화해줘"<br>
+          → style_vectors에서 표준 스타일 참조 → pptx/docx 생성<br><br>
+          <strong>연동 방식:</strong> 로컬 API → Cowork MCP 또는 파일 공유
+        </div>
+      </div>
+
+      <div class="loop-return" style="max-width: 600px;">
+        ↩ 새 자료가 추가될 때마다 Step 1부터 재순환<br>
+        <strong>사용할수록 지식이 깊어지고, 스타일이 정교해짐</strong>
+      </div>
+
+    </div>
+
+    <!-- Model Requirements -->
+    <div class="layer layer-1" style="margin-top: 30px;">
+      <div class="layer-label">필요 모델 (M4 Pro 64GB 기준)</div>
+      <div class="modules">
+        <div class="module">
+          <div class="module-icon">👁️</div>
+          <div class="module-name">Qwen-VL 7B</div>
+          <div class="module-desc">이미지 분석 + 내용/스타일 추출. 한국어 장표 이해력 우수. ~8GB 메모리.</div>
+          <div class="module-tech">
+            <span class="tech-tag purple">Vision</span>
+            <span class="tech-tag">~8GB</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">📐</div>
+          <div class="module-name">nomic-embed-text</div>
+          <div class="module-desc">텍스트 → 벡터 임베딩. 내용 검색용. ~0.3GB 초경량.</div>
+          <div class="module-tech">
+            <span class="tech-tag green">Embedding</span>
+            <span class="tech-tag">~0.3GB</span>
+          </div>
+        </div>
+        <div class="module">
+          <div class="module-icon">🧠</div>
+          <div class="module-name">Qwen3 30B-A3B</div>
+          <div class="module-desc">심화 분석, 교차 분석, 인사이트 생성. 메인 추론 모델 공유.</div>
+          <div class="module-tech">
+            <span class="tech-tag">Reasoning</span>
+            <span class="tech-tag">~18GB</span>
+          </div>
+        </div>
+      </div>
+      <p style="color: var(--text-dim); font-size: 12px; margin-top: 12px;">
+        총 ~26GB — 64GB 통합 메모리에서 여유롭게 운영 가능. 다른 모델과 동시 사용 가능.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== FEEDBACK LOOP ===== -->
+<div id="feedback" class="panel">
+  <div class="feedback-loop">
+    <div class="loop-node" style="border-color: var(--accent3);">
+      <div class="node-title">1. Orchestrator Agent</div>
+      <div class="node-desc">사용자 요청을 분석 → 작업 분해 → 적합한 에이전트에 할당</div>
+    </div>
+    <div class="loop-arrow">↓ <span>task assignment</span></div>
+    <div class="loop-node" style="border-color: var(--accent);">
+      <div class="node-title">2. Task Agent(s)</div>
+      <div class="node-desc">할당된 작업 실행 (코드 생성, 검색, 파일 처리 등)</div>
+    </div>
+    <div class="loop-arrow">↓ <span>result output</span></div>
+    <div class="loop-node" style="border-color: var(--accent2);">
+      <div class="node-title">3. Evaluator Agent</div>
+      <div class="node-desc">결과 품질 평가 · 성공/실패 판정 · 점수 매기기 · 개선점 도출</div>
+    </div>
+    <div class="loop-arrow">↓ <span>evaluation report</span></div>
+    <div class="loop-node" style="border-color: var(--accent4);">
+      <div class="node-title">4. Self-Correction Agent</div>
+      <div class="node-desc">평가 기반으로 프롬프트/파라미터/모델 자동 수정 → 다음 실행에 반영</div>
+    </div>
+    <div class="loop-return">
+      ↩ 수정된 설정으로 다시 1번으로 → 순환 반복<br>
+      <strong>매 사이클마다 시스템이 정교해짐</strong>
+    </div>
+
+    <div style="margin-top: 30px; max-width: 500px; text-align: center;">
+      <div class="layer-label" style="margin-bottom: 12px;">메타 에이전트 (선택적 고급 기능)</div>
+      <div class="loop-node" style="border-color: rgba(255,255,255,0.15); background: rgba(124,92,252,0.05);">
+        <div class="node-title">Meta Agent</div>
+        <div class="node-desc">
+          피드백 루프 자체를 분석하고 최적화하는 상위 에이전트.<br>
+          평가 기준을 조정하거나, 에이전트 구성을 재편성.<br>
+          "에이전트를 관리하는 에이전트" — Hyperagent 패턴.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ROADMAP ===== -->
+<div id="roadmap" class="panel">
+  <div class="roadmap">
+
+    <div class="phase done">
+      <div class="phase-num">Phase 0 — 현재</div>
+      <div class="phase-title">기획 완료 (Cowork)</div>
+      <ul class="phase-items">
+        <li>시스템 아키텍처 설계</li>
+        <li>기술 스택 결정: OpenClaw + Ollama + CrewAI</li>
+        <li>모듈 우선순위 결정</li>
+        <li>Claude Code 전달용 셋업 스크립트 준비</li>
+      </ul>
+      <div class="phase-duration">✅ 완료</div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">Phase 1 — Claude Code</div>
+      <div class="phase-title">기존 시스템 분석 & 코어 구축</div>
+      <ul class="phase-items">
+        <li>기존 코드 분석 → 리팩토링/신규 구축 판단</li>
+        <li>PC 스펙 확인 (nvidia-smi, system_profiler)</li>
+        <li>Ollama 성능 튜닝 (병렬 서빙, 모델 프리로딩)</li>
+        <li>OpenClaw 코어 설치 및 에이전트 등록 구조 세팅</li>
+        <li>Docker Compose로 서비스 컨테이너화</li>
+      </ul>
+      <div class="phase-duration">예상 1~2일</div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">Phase 2 — Claude Code</div>
+      <div class="phase-title">OpenClaw Dashboard 구축</div>
+      <ul class="phase-items">
+        <li>OpenClaw Dashboard 설치 및 커스터마이징</li>
+        <li>에이전트 상태 패널, 모델 토폴로지 뷰 구성</li>
+        <li>성능 메트릭 차트 (토큰/초, 메모리, 지연시간)</li>
+        <li>Discord 채널 브릿지 연결</li>
+      </ul>
+      <div class="phase-duration">예상 1~2일</div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">Phase 3 — Claude Code</div>
+      <div class="phase-title">피드백 루프 & 자기 수정 시스템</div>
+      <ul class="phase-items">
+        <li>Evaluator Agent 구현 (결과 품질 평가)</li>
+        <li>Self-Correction Agent 구현 (프롬프트/파라미터 자동 수정)</li>
+        <li>메모리 시스템 구축 (ChromaDB 벡터 스토어)</li>
+        <li>순환 피드백 루프 연결 및 테스트</li>
+      </ul>
+      <div class="phase-duration">예상 2~3일</div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">Phase 4 — Cowork + Claude Code (핵심)</div>
+      <div class="phase-title">이미지 장표 학습 & 업무 시스템</div>
+      <ul class="phase-items">
+        <li>이미지 배치 인제스트 파이프라인 (watchdog + 큐)</li>
+        <li>Qwen-VL 7B 비전 모델 세팅 — 내용 + 스타일 동시 추출</li>
+        <li>이중 벡터 저장소 구축 (content_vectors + style_vectors)</li>
+        <li>순환 심화 에이전트 (교차 분석, 갭 분석, 인사이트 생성)</li>
+        <li>스타일 일관성 분석 → 표준 스타일 가이드 자동 정립</li>
+        <li>Cowork/Claude 연동 API — 학습된 스타일로 새 장표 생성</li>
+      </ul>
+      <div class="phase-duration">예상 3~4일 (Cowork에서 기획 후 Code에서 구축)</div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">Phase 5+ — 확장</div>
+      <div class="phase-title">추가 프로젝트 모듈</div>
+      <ul class="phase-items">
+        <li>음악 프로젝트: TTS 보이스 클로닝 + 작곡 AI</li>
+        <li>이미지 생성: ComfyUI + Stable Diffusion/Flux</li>
+        <li>새 프로젝트 아이디어 → 플러그인 템플릿으로 빠른 구축</li>
+      </ul>
+      <div class="phase-duration">필요 시 순차 진행</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== MODULE CATALOG ===== -->
+<div id="modules" class="panel">
+  <div class="catalog-grid">
+
+    <div class="catalog-card">
+      <div class="priority high">Core — 즉시</div>
+      <h3>🦙 Ollama (Model Runtime)</h3>
+      <p>M4 Pro에서 MLX 가속으로 대형 모델 구동. 64GB 통합 메모리 활용 극대화.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Qwen3 30B-A3B</span><span class="model-size">~18GB</span></li>
+        <li><span class="model-name">DeepSeek-V3 0324</span><span class="model-size">~37GB</span></li>
+        <li><span class="model-name">Llama 4 Scout</span><span class="model-size">~30GB</span></li>
+        <li><span class="model-name">Codestral 25.01</span><span class="model-size">~13GB</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority high">Core — Phase 1</div>
+      <h3>🐾 OpenClaw Gateway</h3>
+      <p>에이전트 오케스트레이션 핵심. 세션/채널/도구/서브에이전트 관리.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Agent Registry</span><span class="model-size">YAML Config</span></li>
+        <li><span class="model-name">Tool Manager</span><span class="model-size">Plugin System</span></li>
+        <li><span class="model-name">Session Handler</span><span class="model-size">SQLite</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority high">Core — Phase 2</div>
+      <h3>📊 OpenClaw Dashboard</h3>
+      <p>시스템 전체 현황판. 에이전트 상태, 모델 배치, 성능 메트릭 실시간 표시.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Agent Status Panel</span><span class="model-size">Real-time</span></li>
+        <li><span class="model-name">Model Topology</span><span class="model-size">Visual Map</span></li>
+        <li><span class="model-name">Cost Tracker</span><span class="model-size">Per-session</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority high">Core — Phase 3</div>
+      <h3>🔄 Feedback Loop Engine</h3>
+      <p>자기 수정 시스템의 핵심. 평가 → 수정 → 재실행 순환.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Evaluator Agent</span><span class="model-size">Quality Scorer</span></li>
+        <li><span class="model-name">Self-Corrector</span><span class="model-size">Auto-Tuner</span></li>
+        <li><span class="model-name">Memory Store</span><span class="model-size">ChromaDB</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority high">Core — Phase 4 (핵심)</div>
+      <h3>💼 이미지 장표 학습 시스템</h3>
+      <p>이미지 100장+ 배치 학습. 내용 + 시각적 스타일 동시 추출. 순환 심화로 지식 빌드업. Cowork 연동.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Qwen-VL 7B (Vision)</span><span class="model-size">~8GB</span></li>
+        <li><span class="model-name">내용 벡터 (content)</span><span class="model-size">ChromaDB</span></li>
+        <li><span class="model-name">스타일 벡터 (style)</span><span class="model-size">ChromaDB</span></li>
+        <li><span class="model-name">Knowledge Deepener</span><span class="model-size">Feedback Agent</span></li>
+        <li><span class="model-name">Style Guide Generator</span><span class="model-size">Auto-extract</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority low">Module — Phase 5+</div>
+      <h3>🎵 음악 프로젝트</h3>
+      <p>보이스 클로닝 + 작곡 AI. 내 목소리로 음악 생성.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Fish Speech S2 Pro</span><span class="model-size">~8GB</span></li>
+        <li><span class="model-name">MusicGen Large</span><span class="model-size">~7GB</span></li>
+        <li><span class="model-name">Bark (Suno)</span><span class="model-size">~5GB</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority low">Module — Phase 5+</div>
+      <h3>🎨 이미지/비전</h3>
+      <p>로컬 이미지 생성 및 비전 분석. ComfyUI 파이프라인.</p>
+      <ul class="model-list">
+        <li><span class="model-name">Flux Dev</span><span class="model-size">~12GB</span></li>
+        <li><span class="model-name">SD 3.5 Large</span><span class="model-size">~8GB</span></li>
+        <li><span class="model-name">LLaVA (Vision)</span><span class="model-size">~5GB</span></li>
+      </ul>
+    </div>
+
+    <div class="catalog-card">
+      <div class="priority low">Template</div>
+      <h3>🧩 새 프로젝트 템플릿</h3>
+      <p>아이디어가 생기면 이 템플릿으로 빠르게 새 모듈 추가. Cowork 기획 → Code 구축.</p>
+      <ul class="model-list">
+        <li><span class="model-name">module.yaml</span><span class="model-size">Config Template</span></li>
+        <li><span class="model-name">agent_def.py</span><span class="model-size">Agent Skeleton</span></li>
+        <li><span class="model-name">docker-compose</span><span class="model-size">Container Def</span></li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+
+</body>
+</html>
